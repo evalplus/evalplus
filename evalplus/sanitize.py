@@ -24,6 +24,7 @@ IMPORT_TYPE = ["import_statement", "import_from_statement"]
 IDENTIFIER_TYPE = "identifier"
 ATTRIBUTE_TYPE = "attribute"
 RETURN_TYPE = "return_statement"
+YIELD_TYPE = "yield"
 EXPRESSION_TYPE = "expression_statement"
 ASSIGNMENT_TYPE = "assignment"
 
@@ -112,6 +113,14 @@ def has_return_statement(node: Node) -> bool:
     return False
 
 
+def has_yield_statement(node: Node) -> bool:
+    traverse_nodes = traverse_tree(node)
+    for node in traverse_nodes:
+        if node.type == YIELD_TYPE:
+            return True
+    return False
+
+
 def extract_target_code_or_empty(code: str, entrypoint: Optional[str] = None) -> str:
     code = code_extract(code)
     code_bytes = bytes(code, "utf8")
@@ -139,9 +148,9 @@ def extract_target_code_or_empty(code: str, entrypoint: Optional[str] = None) ->
             name = get_definition_name(child)
             if not (
                 name in function_names or name in variable_names or name in class_names
-            ) and has_return_statement(child):
+            ) and (has_return_statement(child) or has_yield_statement(child)):
                 definition_nodes.append((name, child))
-                function_names.add(get_definition_name(child))
+                function_names.add(name)
         elif (
             child.type == EXPRESSION_TYPE and child.children[0].type == ASSIGNMENT_TYPE
         ):
