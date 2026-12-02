@@ -256,3 +256,50 @@ class h():
     def hello_world():
         return SOME_CONSTANT"""
     )
+
+
+def test_entrypoint_generator_helper():
+    icode = r"""Here is the solution:
+```python
+def pairs(xs):
+    for i in range(len(xs) - 1):
+        yield (xs[i], xs[i + 1])
+
+def chain_items(xs):
+    yield from pairs(xs)
+
+def unused_gen(xs):
+    yield xs
+
+def adjacent_sums(xs):
+    return [a + b for a, b in chain_items(xs)]
+
+assert adjacent_sums([1, 2, 3]) == [3, 5]
+```
+"""
+    sanitized = sanitize(icode, "adjacent_sums")
+    assert sanitized == r"""def pairs(xs):
+    for i in range(len(xs) - 1):
+        yield (xs[i], xs[i + 1])
+def chain_items(xs):
+    yield from pairs(xs)
+def adjacent_sums(xs):
+    return [a + b for a, b in chain_items(xs)]"""
+    ns = {}
+    exec(sanitized, ns)
+    assert ns["adjacent_sums"]([1, 2, 3]) == [3, 5]
+
+
+def test_sanitize_generator_without_entrypoint():
+    icode = r"""```python
+def gen_items(n):
+    for i in range(n):
+        yield i
+
+def side_effect_only(x):
+    assert x > 0
+```
+"""
+    assert sanitize(icode) == r"""def gen_items(n):
+    for i in range(n):
+        yield i"""
