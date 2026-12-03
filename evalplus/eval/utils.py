@@ -189,6 +189,8 @@ def reliability_guard(maximum_memory_bytes: Optional[int] = None):
 
     import sys
 
+    sys._getframe = None  # type: ignore
+    sys._current_frames = None  # type: ignore
     sys.modules["ipdb"] = None
     sys.modules["joblib"] = None
     sys.modules["resource"] = None

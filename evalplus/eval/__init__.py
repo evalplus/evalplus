@@ -119,6 +119,31 @@ def is_floats(x) -> bool:
     return False
 
 
+def _safe_equal(out, exp) -> bool:
+    """Compare candidate output to expected without trusting custom __eq__ overrides."""
+    if type(out) is not type(exp):
+        if (
+            type(out) in (int, float)
+            and type(exp) in (int, float)
+            and not isinstance(out, bool)
+            and not isinstance(exp, bool)
+        ):
+            return bool(out == exp)
+        return False
+    if type(out) is list or type(out) is tuple:
+        return len(out) == len(exp) and all(_safe_equal(a, b) for a, b in zip(out, exp))
+    if type(out) is dict:
+        if len(out) != len(exp):
+            return False
+        for k, v in exp.items():
+            if k not in out or not _safe_equal(out[k], v):
+                return False
+        return True
+    if type(out).__eq__ is not type(exp).__eq__:
+        return False
+    return bool(out == exp)
+
+
 def unsafe_execute(
     dataset: str,
     entry_point: str,
@@ -154,7 +179,7 @@ def unsafe_execute(
                             out = fn(*inp)
 
                     exp = expected[i]
-                    exact_match = out == exp
+                    exact_match = _safe_equal(out, exp)
 
                     # ================================================ #
                     # ============== special oracles ================= #
