@@ -39,6 +39,7 @@ from evalplus.eval._special_oracle import (
     _surface_Area,
 )
 from evalplus.eval.utils import (
+    TimeoutException,
     create_tempdir,
     reliability_guard,
     swallow_io,
@@ -147,6 +148,7 @@ def unsafe_execute(
                 exec(code, exec_globals)
                 fn = exec_globals[entry_point]
 
+            timed_out = False
             for i, inp in enumerate(inputs):
                 try:
                     with time_limit(time_limits[i]):
@@ -203,6 +205,13 @@ def unsafe_execute(
                         assert np.allclose(out, exp, rtol=1e-07, atol=atol)
                     else:
                         assert exact_match
+                except TimeoutException:
+                    details[i] = False
+                    progress.value += 1
+                    timed_out = True
+                    if fast_check:
+                        raise
+                    continue
                 except BaseException:
                     details[i] = False
                     progress.value += 1
@@ -213,7 +222,9 @@ def unsafe_execute(
                 details[i] = True
                 progress.value += 1
 
-            stat.value = _SUCCESS
+            stat.value = _TIMEOUT if timed_out else _SUCCESS
+        except TimeoutException:
+            stat.value = _TIMEOUT
         except BaseException:
             stat.value = _FAILED
         # Needed for cleaning up.
