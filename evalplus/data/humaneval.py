@@ -39,6 +39,27 @@ def get_human_eval_plus_hash(mini=False, noextreme=False, version="default") -> 
     return hashlib.md5(plus).hexdigest()
 
 
+def _fix_json_lossy_inputs(plus: Dict[str, Dict]) -> Dict[str, Dict]:
+    """Restore base inputs that JSON can't store faithfully.
+
+    JSON object keys are always strings, so the integer key in HumanEval/95's
+    original test input, {"p": "pineapple", 5: "banana", "a": "apple"}, is
+    stored as "5" in HumanEvalPlus. That changes the expected behaviour: a
+    solution that treats the string "5" as lower-case returns True, while the
+    original (non-string key) input must give False.
+
+    The canonical solution returns False for both versions, so cached
+    ground truth stays valid.
+    """
+    task = plus.get("HumanEval/95")
+    if task is not None:
+        original = {"p": "pineapple", 5: "banana", "a": "apple"}
+        for i, inp in enumerate(task["base_input"]):
+            if inp == [{"p": "pineapple", "5": "banana", "a": "apple"}]:
+                task["base_input"][i] = [dict(original)]
+    return plus
+
+
 def get_human_eval_plus(
     err_incomplete=True, mini=False, noextreme=False, version="default"
 ) -> Dict[str, Dict]:
@@ -61,6 +82,7 @@ def get_human_eval_plus(
         mini=mini, noextreme=noextreme, version=version
     )
     plus = {task["task_id"]: task for task in stream_jsonl(plus_path)}
+    plus = _fix_json_lossy_inputs(plus)
     if err_incomplete:
         completeness_check("HumanEval+", plus)
     return plus
