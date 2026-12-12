@@ -461,16 +461,18 @@ def script(
                     print(f"Still running: {undone}")
 
     rule("Evaluation Summary")
-    dps = mean(not_none([res["dps"] for res in eval_results.values()]))
-    dps_norm = mean(not_none([res["dps_norm"] for res in eval_results.values()]))
+    dps_values = not_none([res["dps"] for res in eval_results.values()])
+    dps_norm_values = not_none([res["dps_norm"] for res in eval_results.values()])
+    dps = mean(dps_values) if dps_values else None
+    dps_norm = mean(dps_norm_values) if dps_norm_values else None
     pass_1 = mean(not_none([res["pass@1"] for res in eval_results.values()]))
-    n_evalperfed = len(not_none([res["dps"] for res in eval_results.values()]))
+    n_evalperfed = len(dps_values)
 
     table_print(
         "EvalPerf Summary",
         {
-            "DPS": f"{dps:.1f}",
-            "DPS_norm": f"{dps_norm:.1f}",
+            "DPS": f"{dps:.1f}" if dps is not None else "N/A",
+            "DPS_norm": f"{dps_norm:.1f}" if dps_norm is not None else "N/A",
             "Pass@1": f"{pass_1:.1f}%",
             "#EvalPerf-ed tasks": f"{n_evalperfed} / {len(eval_results)}",
             "min_correct": min_correct,
@@ -533,6 +535,10 @@ def script(
         )
 
     rich.print(f"Brief results have been saved to {brief_result_path}")
+
+    if not n_evalperfed:
+        rich.print("No tasks were profiled; saved correctness results only.")
+        return
 
     rule("To visualize win-rates and pair-wise DPS, run:")
     rich.print(
