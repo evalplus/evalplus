@@ -71,21 +71,14 @@ def write_jsonl(
                 fp.write((json.dumps(x) + "\n").encode("utf-8"))
 
 
-def stream_jsonl(filename: str) -> Iterable[Dict]:
-    """
-    Parses each jsonl line and yields it as a dictionary
-    """
-    if filename.endswith(".gz"):
-        with open(filename, "rb") as gzfp:
-            with gzip.open(gzfp, "rt") as fp:
-                for line in fp:
-                    if any(not x.isspace() for x in line):
-                        yield json.loads(line)
-    else:
-        with open(filename, "r") as fp:
-            for line in fp:
-                if any(not x.isspace() for x in line):
-                    yield json.loads(line)
+def stream_jsonl(filename: PathLike) -> Iterable[Dict]:
+    """Yield JSON records from a plain or gzip-compressed UTF-8 file."""
+    filename = os.fspath(filename)
+    opener = gzip.open if filename.endswith(".gz") else open
+    with opener(filename, "rt", encoding="utf-8") as fp:
+        for line in fp:
+            if line.strip():
+                yield json.loads(line)
 
 
 def load_solutions(sample_path: PathLike) -> Iterable[Dict]:
