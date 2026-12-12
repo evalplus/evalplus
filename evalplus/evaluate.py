@@ -176,6 +176,16 @@ def evaluate(
             results = json.load(f)
 
         results = compatible_eval_result(results)
+        if not base_only and any(
+            result.get("plus_status") is None
+            for task_results in results["eval"].values()
+            for result in task_results
+        ):
+            raise ValueError(
+                f"Cached results at {result_path} do not include all plus test results. "
+                "Use --i-just-wanna-run to run the full evaluation, or --base-only "
+                "to report only the cached base results."
+            )
     else:
         if dataset == "humaneval":
             problems = get_human_eval_plus(
