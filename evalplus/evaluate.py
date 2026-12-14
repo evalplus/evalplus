@@ -124,6 +124,67 @@ def check_correctness(
     return ret
 
 
+def _dataset_hash(dataset: str, mini: bool, noextreme: bool, version: str) -> str:
+    if dataset == "humaneval":
+        return get_human_eval_plus_hash(
+            mini=mini, noextreme=noextreme, version=version
+        )
+    if dataset == "mbpp":
+        return get_mbpp_plus_hash(mini=mini, noextreme=noextreme, version=version)
+    raise ValueError(f"Unknown dataset: {dataset}")
+
+
+def _load_problems(dataset: str, mini: bool, noextreme: bool, version: str):
+    if dataset == "humaneval":
+        return get_human_eval_plus(mini=mini, noextreme=noextreme, version=version), []
+    return (
+        get_mbpp_plus(mini=mini, noextreme=noextreme, version=version),
+        MBPP_OUTPUT_NOT_NONE_TASKS,
+    )
+
+
+def _versioned_result_path(samples: str, version: str, dataset_hash: str) -> str:
+    # The version is part of the file name, so keep path separators out of it.
+    safe_version = version.replace("/", "_").replace("\\", "_")
+    name = f"eval_results.{safe_version}.{dataset_hash}.json"
+    if os.path.isdir(samples):
+        return os.path.join(samples, name)
+    if not samples.endswith(".jsonl"):
+        raise ValueError(
+            f"samples must be a .jsonl file or a directory, got {samples}"
+        )
+    return samples[: -len(".jsonl")] + "." + name
+
+
+def _legacy_result_paths(samples: str) -> List[str]:
+    if os.path.isdir(samples):
+        return [os.path.join(samples, "eval_results.json")]
+    if not samples.endswith(".jsonl"):
+        return []
+    return [
+        samples.replace(".jsonl", "_eval_results.json"),
+        samples.replace(".jsonl", ".eval_results.json"),
+    ]
+
+
+def _load_results_if_hash_matches(path: str, dataset_hash: str, version: str):
+    """Return saved results only when they were computed for this dataset hash."""
+    if not os.path.isfile(path):
+        return None
+    with open(path, "r") as f:
+        results = json.load(f)
+    results = compatible_eval_result(results)
+    saved = results.get("hash")
+    if saved != dataset_hash:
+        print(
+            f"Not reusing {path}: it was computed for dataset hash {saved}, "
+            f"not {dataset_hash} (version {version})."
+        )
+        return None
+    print(f"Load from previous results from {path}")
+    return results
+
+
 def evaluate(
     dataset: str,
     samples: Optional[str] = None,
@@ -157,44 +218,42 @@ def evaluate(
 
     n_workers = parallel or max(1, multiprocessing.cpu_count() // 2)
 
-    if os.path.isdir(samples):
-        result_path = os.path.join(samples, "eval_results.json")
-    else:
-        assert samples.endswith(".jsonl")
-        # legacy compatibility
-        if os.path.exists(samples.replace(".jsonl", "_eval_results.json")):
-            result_path = samples.replace(".jsonl", "_eval_results.json")
-        else:
-            result_path = samples.replace(".jsonl", ".eval_results.json")
-
+    dataset_hash = _dataset_hash(dataset, mini, noextreme, version)
     if output_file is not None:
         result_path = output_file
-
-    if os.path.isfile(result_path) and not i_just_wanna_run:
-        print(f"Load from previous results from {result_path}")
-        with open(result_path, "r") as f:
-            results = json.load(f)
-
-        results = compatible_eval_result(results)
+        candidate_paths = [output_file]
     else:
-        if dataset == "humaneval":
-            problems = get_human_eval_plus(
-                mini=mini, noextreme=noextreme, version=version
+        result_path = _versioned_result_path(samples, version, dataset_hash)
+        candidate_paths = [result_path, *_legacy_result_paths(samples)]
+
+    results = None
+    if not i_just_wanna_run:
+        for candidate in candidate_paths:
+            loaded = _load_results_if_hash_matches(candidate, dataset_hash, version)
+            if loaded is not None:
+                results = loaded
+                result_path = candidate
+                break
+        if results is None and output_file is not None and os.path.isfile(output_file):
+            raise ValueError(
+                f"{output_file} does not match version {version} "
+                f"(dataset hash {dataset_hash}). Pass a different output_file, "
+                "or remove this file and rerun."
             )
-            dataset_hash = get_human_eval_plus_hash(
-                mini=mini, noextreme=noextreme, version=version
-            )
-            expected_output = get_groundtruth(problems, dataset_hash, [])
-        elif dataset == "mbpp":
-            problems = get_mbpp_plus(mini=mini, noextreme=noextreme, version=version)
-            dataset_hash = get_mbpp_plus_hash(
-                mini=mini, noextreme=noextreme, version=version
-            )
-            expected_output = get_groundtruth(
-                problems,
-                dataset_hash,
-                MBPP_OUTPUT_NOT_NONE_TASKS,
-            )
+        if results is None and output_file is None:
+            # Keep the historical filename when nothing is stored yet. A file
+            # for a different dataset hash stays in place; this run gets its own.
+            legacy_paths = _legacy_result_paths(samples)
+            if legacy_paths and not any(os.path.isfile(path) for path in legacy_paths):
+                result_path = legacy_paths[-1]
+
+    if results is None:
+        problems, groundtruth_tasks = _load_problems(
+            dataset, mini, noextreme, version
+        )
+        expected_output = get_groundtruth(
+            problems, dataset_hash, groundtruth_tasks
+        )
 
         results = {
             "date": datetime.now().strftime("%Y-%m-%d %H:%M"),

@@ -171,7 +171,7 @@ Base + Extra
 - `Base` is the `pass@k` for the original HumanEval
 - `Base + Extra` is the `pass@k` for the our **HumanEval+** (with extra tests)
 - The "k" includes `[1, 10, 100]` where k values `<=` the sample size will be used
-- A cache file named like `samples_eval_results.jsonl` will be cached. Remove it to re-run the evaluation
+- Saved results next to the samples are reused only when their dataset hash matches the requested version. A different version is written to `samples.eval_results.<version>.<hash>.json` and does not replace the previous file. Delete the matching file to re-run that version.
 
 ## Test input generation using EvalPlus
 
