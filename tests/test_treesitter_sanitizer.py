@@ -256,3 +256,17 @@ class h():
     def hello_world():
         return SOME_CONSTANT"""
     )
+
+
+def test_code_extract_single_line_function():
+    prose_and_code = "Here is the solution:\ndef add(a, b): return a + b"
+    assert code_extract(prose_and_code) == "def add(a, b): return a + b"
+
+    fenced_code = "```python\ndef f(x): return x * 2\n```"
+    assert code_extract(fenced_code) == "def f(x): return x * 2"
+
+
+def test_sanitize_single_line_fenced_function():
+    icode = "Here is the solution:\n```python\ndef add(a, b): return a + b\n```"
+    assert sanitize(icode) == "def add(a, b): return a + b"
+    assert sanitize(icode, "add") == "def add(a, b): return a + b"
