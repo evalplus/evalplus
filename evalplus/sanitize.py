@@ -38,7 +38,7 @@ def code_extract(text: str) -> str:
     longest_so_far = 0
 
     for i in range(len(lines)):
-        for j in range(i + 1, len(lines)):
+        for j in range(i, len(lines)):
             current_lines = "\n".join(lines[i : j + 1])
             if syntax_check(current_lines):
                 current_length = sum(1 for line in lines[i : j + 1] if line.strip())
