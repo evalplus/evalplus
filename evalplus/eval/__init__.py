@@ -185,7 +185,8 @@ def unsafe_execute(
 
                     if dataset == "humaneval":
                         if "find_zero" == entry_point:
-                            assert abs(_poly(*inp, out)) <= atol
+                            if not (abs(_poly(*inp, out)) <= atol):
+                                raise AssertionError
                             details[i] = True
                             progress.value += 1
                             continue
@@ -197,12 +198,16 @@ def unsafe_execute(
                     if not exact_match and atol != 0:
                         # explicitly set rtol=1e-07
                         # to match `np.testing.assert_allclose`'s default values
-                        assert type(out) == type(exp)
-                        if isinstance(exp, (list, tuple)):
-                            assert len(out) == len(exp)
-                        assert np.allclose(out, exp, rtol=1e-07, atol=atol)
-                    else:
-                        assert exact_match
+                        exact_match = (
+                            type(out) is type(exp)
+                            and (
+                                not isinstance(exp, (list, tuple))
+                                or len(out) == len(exp)
+                            )
+                            and np.allclose(out, exp, rtol=1e-07, atol=atol)
+                        )
+                    if not exact_match:
+                        raise AssertionError
                 except BaseException:
                     details[i] = False
                     progress.value += 1
