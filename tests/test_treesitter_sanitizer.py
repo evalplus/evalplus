@@ -95,6 +95,34 @@ def f(x):
     )
 
 
+def test_decorated_entrypoint():
+    code = """from functools import lru_cache
+def trace(fn):
+    return fn
+@trace
+@lru_cache(None)
+def add(x, y):
+    return x + y"""
+    duplicate = "\ndef add(x, y):\n    return 0"
+    assert sanitize(code + duplicate, "add") == code
+
+
+def test_decorated_dependencies():
+    code = """from dataclasses import dataclass
+from functools import cache
+@dataclass
+class Point:
+    x: int
+@cache
+def point(x):
+    return Point(x)
+def answer():
+    return point(42).x"""
+    unused = "\n@cache\ndef other():\n    return 0"
+    assert sanitize(code + unused, "answer") == code
+    assert sanitize(code + unused) == code + unused
+
+
 def test_entrypoint_basic():
     icode = r"""Following is the code snippet:
 ```python

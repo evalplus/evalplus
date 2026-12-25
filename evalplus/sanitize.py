@@ -126,22 +126,24 @@ def extract_target_code_or_empty(code: str, entrypoint: Optional[str] = None) ->
     definition_nodes = []
 
     for child in root_node.children:
+        # Inspect the wrapped definition, but keep decorators for output and dependencies.
+        definition = child.child_by_field_name("definition") or child
         if child.type in IMPORT_TYPE:
             import_nodes.append(child)
-        elif child.type == CLASS_TYPE:
-            name = get_definition_name(child)
+        elif definition.type == CLASS_TYPE:
+            name = get_definition_name(definition)
             if not (
                 name in class_names or name in variable_names or name in function_names
             ):
                 definition_nodes.append((name, child))
                 class_names.add(name)
-        elif child.type == FUNCTION_TYPE:
-            name = get_definition_name(child)
+        elif definition.type == FUNCTION_TYPE:
+            name = get_definition_name(definition)
             if not (
                 name in function_names or name in variable_names or name in class_names
-            ) and has_return_statement(child):
+            ) and has_return_statement(definition):
                 definition_nodes.append((name, child))
-                function_names.add(get_definition_name(child))
+                function_names.add(name)
         elif (
             child.type == EXPRESSION_TYPE and child.children[0].type == ASSIGNMENT_TYPE
         ):
