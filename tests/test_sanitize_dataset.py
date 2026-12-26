@@ -35,7 +35,8 @@ class TestSanitizeDataset(unittest.TestCase):
 
     def test_humaneval_only(self):
         self.mbpp_loader.side_effect = AssertionError("unexpected MBPP+ download")
-        self.assertEqual(self.run_script([self.human], dataset="humaneval"), [self.human])
+        rows = self.run_script([self.human], dataset="humaneval")
+        self.assertEqual(rows, [self.human])
 
     def test_mbpp_only(self):
         self.human_loader.side_effect = AssertionError("unexpected HumanEval+ download")
