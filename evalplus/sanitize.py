@@ -178,15 +178,21 @@ def sanitize(code: str, entrypoint: Optional[str] = None) -> str:
 
 
 def script(
-    samples: str, inplace: bool = False, debug_task: str = None, mbpp_version="default"
+    samples: str,
+    inplace: bool = False,
+    debug_task: str = None,
+    mbpp_version="default",
+    dataset: Optional[str] = None,
 ):
-    # task_id -> entry_point
-    entry_point = {}
-    # merge two datasets
-    dataset = {**get_human_eval_plus(), **get_mbpp_plus(version=mbpp_version)}
+    """Use --dataset humaneval or --dataset mbpp to load only that dataset."""
+    if dataset not in (None, "humaneval", "mbpp"):
+        raise ValueError("dataset must be 'humaneval' or 'mbpp'")
 
-    for task_id, problem in dataset.items():
-        entry_point[task_id] = problem["entry_point"]
+    problems = {}
+    if dataset in (None, "humaneval"):
+        problems.update(get_human_eval_plus())
+    if dataset in (None, "mbpp"):
+        problems.update(get_mbpp_plus(version=mbpp_version))
 
     # make a new folder with "-sanitized" suffix
     is_folder = os.path.isdir(samples)
@@ -206,13 +212,15 @@ def script(
 
     for solution in tqdm(load_solutions(samples)):
         task_id = solution["task_id"]
-        if task_id not in dataset:
+        if task_id not in problems:
+            if dataset is not None:
+                raise ValueError(f"{task_id} is not in the selected dataset: {dataset}")
             print(
                 f"Skiping {task_id} as it does not existing in the latest EvalPlus dataset."
             )
             continue
 
-        function_name = entry_point[task_id] if task_id in entry_point else None
+        function_name = problems[task_id]["entry_point"]
         dbg_identifier = solution["_identifier"]
         if debug_task is not None and task_id != debug_task:
             continue
@@ -222,7 +230,7 @@ def script(
             old_code = solution["solution"]
         else:
             assert "completion" in solution
-            old_code = dataset[task_id]["prompt"] + "\n" + solution["completion"]
+            old_code = problems[task_id]["prompt"] + "\n" + solution["completion"]
 
         new_code = sanitize(code=old_code, entrypoint=function_name)
 
