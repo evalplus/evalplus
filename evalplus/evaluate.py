@@ -161,11 +161,12 @@ def evaluate(
         result_path = os.path.join(samples, "eval_results.json")
     else:
         assert samples.endswith(".jsonl")
-        # legacy compatibility
-        if os.path.exists(samples.replace(".jsonl", "_eval_results.json")):
-            result_path = samples.replace(".jsonl", "_eval_results.json")
+        stem = samples[: -len(".jsonl")]
+        legacy_path = stem + "_eval_results.json"
+        if os.path.exists(legacy_path):
+            result_path = legacy_path
         else:
-            result_path = samples.replace(".jsonl", ".eval_results.json")
+            result_path = stem + ".eval_results.json"
 
     if output_file is not None:
         result_path = output_file
