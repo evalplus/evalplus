@@ -20,7 +20,11 @@ from evalplus.syncheck import syntax_check
 
 CLASS_TYPE = "class_definition"
 FUNCTION_TYPE = "function_definition"
-IMPORT_TYPE = ["import_statement", "import_from_statement"]
+IMPORT_TYPE = [
+    "import_statement",
+    "import_from_statement",
+    "future_import_statement",
+]
 IDENTIFIER_TYPE = "identifier"
 ATTRIBUTE_TYPE = "attribute"
 RETURN_TYPE = "return_statement"
@@ -85,6 +89,35 @@ def get_definition_name(node: Node) -> str:
             return child.text.decode("utf8")
 
 
+def get_assignment_targets(node: Node) -> List[str]:
+    targets = []
+    seen = set()
+
+    def collect_targets(target: Optional[Node]) -> None:
+        if target is None:
+            return
+        if target.type == IDENTIFIER_TYPE:
+            name = target.text.decode("utf8")
+            if name not in seen:
+                seen.add(name)
+                targets.append(name)
+        elif target.type in (
+            "pattern_list",
+            "tuple_pattern",
+            "list_pattern",
+            "list_splat_pattern",
+            "parenthesized_expression",
+        ):
+            for child in target.children:
+                collect_targets(child)
+
+    current: Optional[Node] = node
+    while current is not None and current.type == ASSIGNMENT_TYPE:
+        collect_targets(current.child_by_field_name("left"))
+        current = current.child_by_field_name("right")
+    return targets
+
+
 def traverse_tree(node: Node) -> Generator[Node, None, None]:
     cursor = node.walk()
     depth = 0
@@ -146,10 +179,16 @@ def extract_target_code_or_empty(code: str, entrypoint: Optional[str] = None) ->
             child.type == EXPRESSION_TYPE and child.children[0].type == ASSIGNMENT_TYPE
         ):
             subchild = child.children[0]
-            name = get_definition_name(subchild)
-            if not (
-                name in variable_names or name in function_names or name in class_names
-            ):
+            names = [
+                name
+                for name in get_assignment_targets(subchild)
+                if not (
+                    name in variable_names
+                    or name in function_names
+                    or name in class_names
+                )
+            ]
+            for name in names:
                 definition_nodes.append((name, subchild))
                 variable_names.add(name)
 
@@ -162,10 +201,15 @@ def extract_target_code_or_empty(code: str, entrypoint: Optional[str] = None) ->
     for node in import_nodes:
         sanitized_output += code_bytes[node.start_byte : node.end_byte] + b"\n"
 
+    emitted_spans = set()
     for pair in definition_nodes:
         name, node = pair
         if entrypoint and not (name in reacheable):
             continue
+        span = (node.start_byte, node.end_byte)
+        if span in emitted_spans:
+            continue
+        emitted_spans.add(span)
         sanitized_output += code_bytes[node.start_byte : node.end_byte] + b"\n"
     return sanitized_output[:-1].decode("utf8")
 
