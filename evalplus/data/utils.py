@@ -88,6 +88,14 @@ def stream_jsonl(filename: str) -> Iterable[Dict]:
                     yield json.loads(line)
 
 
+def _solution_sort_key(filename: str):
+    # write_directory numbers completions from 0. Keep named samples after them.
+    stem, _ = os.path.splitext(filename)
+    if stem.isdecimal():
+        return (0, int(stem), filename)
+    return (1, 0, filename)
+
+
 def load_solutions(sample_path: PathLike) -> Iterable[Dict]:
     """We accept two formats of inputs.
     + `sample.jsonl` which is the format from HumanEval, i.e., {task_id, completion or solution}.
@@ -120,7 +128,7 @@ def load_solutions(sample_path: PathLike) -> Iterable[Dict]:
             if not os.path.isdir(task_path):
                 continue
 
-            for solution_id in os.listdir(task_path):
+            for solution_id in sorted(os.listdir(task_path), key=_solution_sort_key):
                 solution_path = os.path.join(task_path, solution_id)
                 if os.path.isfile(solution_path) and solution_path.endswith(".py"):
                     with open(solution_path, "r") as f:
