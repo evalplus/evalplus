@@ -256,3 +256,148 @@ class h():
     def hello_world():
         return SOME_CONSTANT"""
     )
+
+
+def test_future_import_preserved():
+    icode = r"""Here is the solution:
+```python
+from __future__ import annotations
+import math
+
+class Node:
+    def __init__(self, val: int, nxt: Node | None = None):
+        self.val = val
+        self.nxt = nxt
+
+def make_node(val: int) -> Node:
+    return Node(int(math.fabs(val)))
+
+assert make_node(-3).val == 3
+```
+"""
+    sanitized = sanitize(icode, "make_node")
+    assert (
+        sanitized
+        == r"""from __future__ import annotations
+import math
+class Node:
+    def __init__(self, val: int, nxt: Node | None = None):
+        self.val = val
+        self.nxt = nxt
+def make_node(val: int) -> Node:
+    return Node(int(math.fabs(val)))"""
+    )
+    ns = {}
+    exec(sanitized, ns)
+    assert ns["make_node"](-3).val == 3
+
+
+def test_entrypoint_unpacking_and_chained_assignments():
+    icode = r"""Here is the solution:
+```python
+BASE = 10
+MOD, INF = BASE * 100, BASE * 1000
+(OFFSET, (SCALE, *REST)) = (1, (2, 3, 4))
+FIRST = SECOND = 5
+UNUSED_A, UNUSED_B = 99, 100
+
+def solve(x):
+    return (x + OFFSET + SECOND + INF) % MOD
+
+assert solve(1) == 7
+```
+"""
+    sanitized = sanitize(icode, "solve")
+    assert (
+        sanitized
+        == r"""BASE = 10
+MOD, INF = BASE * 100, BASE * 1000
+(OFFSET, (SCALE, *REST)) = (1, (2, 3, 4))
+FIRST = SECOND = 5
+def solve(x):
+    return (x + OFFSET + SECOND + INF) % MOD"""
+    )
+    ns = {}
+    exec(sanitized, ns)
+    assert ns["solve"](1) == 7
+
+
+def test_multiple_unpacking_assignments_without_entrypoint():
+    icode = r"""```python
+a, b = 1, 2
+c, d = 3, 4
+def total():
+    return a + b + c + d
+```
+"""
+    sanitized = sanitize(icode)
+    assert (
+        sanitized
+        == r"""a, b = 1, 2
+c, d = 3, 4
+def total():
+    return a + b + c + d"""
+    )
+    ns = {}
+    exec(sanitized, ns)
+    assert ns["total"]() == 10
+
+
+def test_assignment_rhs_does_not_shadow_definitions():
+    icode = r"""```python
+pair = (10, 20)
+a, b = pair
+arr = [0]
+arr[0] = helper
+class Box:
+    pass
+box = Box()
+box.fn = helper
+
+def helper(x):
+    return x + b
+
+def solve(x):
+    return helper(x)
+
+assert solve(5) == 25
+```
+"""
+    sanitized = sanitize(icode, "solve")
+    assert (
+        sanitized
+        == r"""pair = (10, 20)
+a, b = pair
+def helper(x):
+    return x + b
+def solve(x):
+    return helper(x)"""
+    )
+    ns = {}
+    exec(sanitized, ns)
+    assert ns["solve"](5) == 25
+
+
+def test_duplicate_and_discard_unpacking_assignments():
+    icode = r"""```python
+LIMIT: int = 100
+_, x = 0, 10
+_, y = 1, 20
+x, y = 999, 999
+
+def total():
+    return LIMIT + x + y
+```
+"""
+    sanitized = sanitize(icode, "total")
+    assert (
+        sanitized
+        == r"""LIMIT: int = 100
+_, x = 0, 10
+_, y = 1, 20
+def total():
+    return LIMIT + x + y"""
+    )
+    ns = {}
+    exec(sanitized, ns)
+    assert ns["total"]() == 130
