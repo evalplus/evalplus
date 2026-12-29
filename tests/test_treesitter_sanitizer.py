@@ -36,6 +36,25 @@ def f(x):
     )
 
 
+def test_code_extract_after_thinking():
+    draft = "def solve():\n    guess = 0\n    return guess"
+    answer = "def solve():\n    return 42"
+    for prefix in ("<think>\n", "Trying a longer draft first:\n"):
+        response = f"{prefix}{draft}\n</think>\n\n```python\n{answer}\n```"
+        assert code_extract(response) == answer
+        assert sanitize(response, entrypoint="solve") == answer
+
+    assert code_extract(f"<think>{draft}</think>{answer}") == answer
+    assert code_extract(f"{draft}\n</think>\n") == ""
+    assert code_extract(f"{draft}\n</think>\ndef solve(): return 42") == "def solve(): return 42"
+
+
+def test_code_extract_preserves_literal_thinking_tag():
+    code = 'def marker():\n    return "</think>"'
+    assert code_extract(code) == code
+    assert code_extract(f"```python\n{code}\n```") == code
+
+
 def test_sanitize_simple():
     icode = r"""Following is the code snippet:
 ```python
