@@ -33,6 +33,21 @@ def code_extract(text: str) -> str:
     ansi_escape = re.compile(r"\x1B(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~])")
     text = ansi_escape.sub("", text)
 
+    # A draft in the reasoning trace may be longer than the final answer.
+    # Some backends strip the opening tag. In that case only recognize a
+    # closing tag on its own line, not a string literal in the solution.
+    answer = None
+    if text.lstrip().startswith("<think>") and "</think>" in text:
+        answer = text.partition("</think>")[2]
+    elif "</think>" in text and not syntax_check(text):
+        end = re.search(r"(?m)^[ \t]*</think>[ \t]*\r?$", text)
+        if end:
+            answer = text[end.end() :]
+    if answer is not None:
+        text = answer.strip("\r\n")
+        if syntax_check(text):
+            return text
+
     lines = text.split("\n")
     longest_line_pair = (0, 0)
     longest_so_far = 0
