@@ -195,7 +195,13 @@ def script(
         if is_folder:
             new_name = target_path.name + "-sanitized"
         else:
-            new_name = target_path.name.replace(".jsonl", "-sanitized.jsonl")
+            name = target_path.name
+            compression = ".gz" if name.endswith(".gz") else ""
+            if compression:
+                name = name[:-3]
+            if name.endswith(".jsonl"):
+                name = name[:-6]
+            new_name = name + "-sanitized.jsonl" + compression
         target_path = target_path.parent / new_name
     target_path = str(target_path)
 
