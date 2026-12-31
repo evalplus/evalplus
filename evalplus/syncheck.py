@@ -63,7 +63,7 @@ def script(
             continue
         nfiles = len(id2solutions[task_id])
 
-        if nsample_check is None or nfiles <= nsample_check:
+        if nsample_check is None or nfiles >= nsample_check:
             ndone += 1
             continue
 
