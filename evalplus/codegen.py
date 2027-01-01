@@ -50,6 +50,7 @@ def codegen(
             if not target_path.endswith(".jsonl"):
                 p_name = task_id.replace("/", "_")
                 os.makedirs(os.path.join(target_path, p_name), exist_ok=True)
+                os.makedirs(os.path.join(raw_target_path, p_name), exist_ok=True)
                 task2nexist[task_id] = len(
                     [
                         f
