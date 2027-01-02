@@ -233,7 +233,7 @@ def untrusted_check(
     fast_check: bool = False,
     min_time_limit: float = DEFAULT_MIN_TIME_LIMIT,
     gt_time_limit_factor: float = DEFAULT_GT_TIME_LIMIT_FACTOR,
-) -> Tuple[str, np.ndarray]:
+) -> Tuple[str, List[int]]:
     time_limits = [max(min_time_limit, gt_time_limit_factor * t) for t in ref_time]
     timeout = min(os.getenv("EVALPLUS_TIMEOUT_PER_TASK", 60), sum(time_limits)) + 1
     if not fast_check:
@@ -312,5 +312,5 @@ def evaluate_files(
             min_time_limit=min_time_limit,
             gt_time_limit_factor=gt_time_limit_factor,
         )
-        ret.append((stat, det.tolist()))
+        ret.append((stat, [bool(value) for value in det]))
     return ret
